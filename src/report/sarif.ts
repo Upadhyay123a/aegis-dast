@@ -64,6 +64,9 @@ export function renderSarif(result: ScanResult): string {
 function toSarifResult(f: Finding) {
   const message = [
     f.description,
+    f.impact && f.impact.length
+      ? `IMPACT (exploited):\n${f.impact.map((i) => `- ${i.label}: ${i.detail}`).join('\n')}`
+      : '',
     f.aiReview ? `AI verdict: ${f.aiReview.verdict} (${f.aiReview.exploitabilityScore.toFixed(2)}). ${f.aiReview.rationale}` : '',
     `Remediation: ${f.remediation}`,
   ]

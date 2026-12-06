@@ -42,6 +42,8 @@ program
   .option('--exclude <rules>', 'skip these rule ids (comma-separated)', collectList, [])
   .option('--no-robots', 'do not fetch/respect robots.txt')
   .option('--no-aggregate', 'do not merge identical site-wide findings into one entry')
+  .option('--no-exploit', 'disable post-exploitation (read-only impact proof) on confirmed findings')
+  .option('--aggressive', 'deeper scan: raise crawl depth/URL/concurrency limits', false)
   .addOption(
     new Option('--fail-on <sev>', 'exit non-zero if a finding at/above this severity exists')
       .choices(['never', 'low', 'medium', 'high', 'critical'])
@@ -78,8 +80,17 @@ program
         excludeRules: opts.exclude,
         respectRobots: opts.robots,
         aggregate: opts.aggregate,
+        exploit: opts.exploit,
+        aggressive: opts.aggressive,
         failOn: opts.failOn,
       };
+
+      // Aggressive profile raises limits unless the user set them explicitly.
+      if (opts.aggressive) {
+        if (opts.depth === 3) cliConfig.maxDepth = 6;
+        if (opts.maxUrls === 200) cliConfig.maxUrls = 1000;
+        if (opts.concurrency === 8) cliConfig.concurrency = 16;
+      }
 
       const config = mergeConfig(fileConfig, cliConfig);
 

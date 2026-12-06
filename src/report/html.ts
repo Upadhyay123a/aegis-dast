@@ -62,6 +62,10 @@ export function renderHtml(result: ScanResult): string {
     white-space: pre-wrap; word-break: break-word; }
   .ai { margin-top: 10px; padding: 8px 12px; border-radius: 8px;
     background: rgba(45,114,217,.08); border: 1px solid rgba(45,114,217,.25); font-size: 13px; }
+  .impact { margin-top: 10px; padding: 8px 12px; border-radius: 8px;
+    background: rgba(180,35,42,.09); border: 1px solid rgba(180,35,42,.35); font-size: 13px; }
+  .impact ul { margin: 6px 0 0; padding-left: 18px; }
+  .impact li { margin: 2px 0; word-break: break-word; }
   .refs a { color: var(--muted); font-size: 12px; margin-right: 10px; }
   .empty { color: var(--muted); font-size: 16px; }
   footer { margin-top: 40px; color: var(--muted); font-size: 12px;
@@ -109,6 +113,12 @@ function renderCard(f: Finding): string {
         .map((r) => (r.startsWith('http') ? `<a href="${esc(r)}" rel="noreferrer">${esc(r)}</a>` : `<span class="refs">${esc(r)}</span>`))
         .join(' ')}</div>`
     : '';
+  const impact =
+    f.impact && f.impact.length
+      ? `<div class="impact"><b>⚑ Impact (exploited):</b><ul>${f.impact
+          .map((i) => `<li><b>${esc(i.label)}:</b> ${esc(i.detail)}</li>`)
+          .join('')}</ul></div>`
+      : '';
   return `<div class="card" style="border-left-color:${meta.color}">
     <h3><span class="tag" style="background:${meta.color}">${meta.label}</span>${esc(f.title)}</h3>
     <div class="kv"><b>Rule:</b> <code>${esc(f.ruleId)}</code> · <b>Confidence:</b> ${esc(f.confidence)}</div>
@@ -119,6 +129,7 @@ function renderCard(f: Finding): string {
     ${f.evidence.payload ? `<div class="kv"><b>Payload:</b> <code>${esc(f.evidence.payload)}</code></div>` : ''}
     ${f.evidence.snippet ? `<pre>${esc(f.evidence.snippet)}</pre>` : ''}
     <div class="kv"><b>Remediation:</b> ${esc(f.remediation)}</div>
+    ${impact}
     ${ai}
     ${refs}
   </div>`;

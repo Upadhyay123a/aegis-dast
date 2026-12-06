@@ -64,7 +64,12 @@ function renderFinding(f: Finding): string {
   }`;
   const ev = f.evidence.snippet ? `  ${chalk.gray('evidence:')} ${truncateLine(f.evidence.snippet)}` : '';
   const fix = `  ${chalk.gray('fix:')} ${truncateLine(f.remediation, 160)}`;
-  return [head, loc, conf, ev, fix].filter(Boolean).join('\n');
+  const impact =
+    f.impact && f.impact.length
+      ? `  ${chalk.red.bold('IMPACT (exploited):')}\n` +
+        f.impact.map((i) => `    ${chalk.red('›')} ${chalk.bold(i.label)}: ${truncateLine(i.detail, 140)}`).join('\n')
+      : '';
+  return [head, loc, conf, ev, fix, impact].filter(Boolean).join('\n');
 }
 
 function truncateLine(s: string, max = 120): string {

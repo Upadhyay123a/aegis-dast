@@ -20,6 +20,7 @@ import { selectChecks } from '../checks/registry.js';
 import type { Check, CheckContext } from '../checks/context.js';
 import { createProvider } from '../ai/factory.js';
 import { verifyFindings } from '../ai/verifier.js';
+import { runExploits } from '../exploit/registry.js';
 import { logger } from '../util/logger.js';
 
 export interface EngineHooks {
@@ -74,6 +75,13 @@ export class Engine {
     // --- AI verification (false-positive reduction) ---
     this.hooks.onPhase?.('verify');
     const { kept, suppressed } = await verifyFindings(deduped, ai, this.config);
+
+    // --- Post-exploitation (prove impact) ---
+    if (this.config.active && this.config.authorized && this.config.exploit) {
+      this.hooks.onPhase?.('exploit');
+      logger.info('Exploitation: escalating confirmed findings to prove impact ...');
+      await runExploits(kept, this.config, this.http);
+    }
 
     // --- Score & assemble ---
     const findings = sortFindings(kept);

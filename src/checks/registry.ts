@@ -39,6 +39,7 @@ import {
   httpMethodsCheck,
   graphqlCheck,
 } from './active/discovery.js';
+import { adminDiscoveryCheck } from './active/admin-discovery.js';
 
 export const ALL_CHECKS: Check[] = [
   // passive
@@ -71,6 +72,7 @@ export const ALL_CHECKS: Check[] = [
   sensitiveFilesCheck,
   httpMethodsCheck,
   graphqlCheck,
+  adminDiscoveryCheck,
 ];
 
 /**

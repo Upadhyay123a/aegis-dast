@@ -74,6 +74,20 @@ export const ConfigSchema = z.object({
    * are never merged because their evidence differs.
    */
   aggregate: z.boolean().default(true),
+
+  /**
+   * Post-exploitation: after a finding is confirmed, escalate it (read-only,
+   * bounded) to prove impact — extract DB internals via SQLi, reach internal/
+   * cloud-metadata endpoints via SSRF, reconstruct source via exposed .git,
+   * read files via LFI, dump config via SSTI. Only runs with active+authorized.
+   */
+  exploit: z.boolean().default(true),
+
+  /**
+   * Aggressive profile: raise crawl/concurrency limits for a deeper scan.
+   * Convenience toggle applied by the CLI, not a behavioural flag itself.
+   */
+  aggressive: z.boolean().default(false),
 });
 
 export type Config = z.infer<typeof ConfigSchema>;

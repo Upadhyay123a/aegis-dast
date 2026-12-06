@@ -96,6 +96,22 @@ export interface Finding {
   aiReview?: AiReview;
   /** Populated when a verifier drops confidence to near-zero. */
   falsePositive?: boolean;
+  /**
+   * Post-exploitation evidence gathered after the finding was confirmed — e.g.
+   * extracted DB internals, reachable internal endpoints, leaked admin data.
+   * Read-only, bounded, and only produced in active+authorized+exploit mode.
+   */
+  impact?: ImpactItem[];
+}
+
+/** One piece of proven impact extracted via a confirmed weakness. */
+export interface ImpactItem {
+  /** Short label, e.g. "DB version", "AWS metadata", "git remote". */
+  label: string;
+  /** The extracted value / proof (already truncated and redacted as needed). */
+  detail: string;
+  /** Optional raised severity this impact justifies. */
+  severity?: Severity;
 }
 
 /** Result of the optional AI second-pass review. */
