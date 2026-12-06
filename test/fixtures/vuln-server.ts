@@ -97,6 +97,7 @@ function handle(req: import('node:http').IncomingMessage, res: import('node:http
           <a href="/chat?msg=hello">Chat</a>
           <a href="/render?name=guest">Render</a>
           <a href="/download?file=report.pdf">Download</a>
+          <a href="/product?pid=1">Product</a>
         </nav>
         <form action="/search" method="get"><input name="q" value="test"><button>Go</button></form>
       </body></html>`);
@@ -205,6 +206,34 @@ function handle(req: import('node:http').IncomingMessage, res: import('node:http
       }
       res.statusCode = 200;
       res.end(`<!doctype html><html><body>Item ${id}</body></html>`);
+      return;
+    }
+
+    // VULN: UNION- and boolean-based SQLi (no visible error) in `pid`.
+    if (path === '/product') {
+      const pid = url.searchParams.get('pid') ?? '';
+      if (/union\s+select/i.test(pid)) {
+        let v = 'data';
+        if (/version\(\)/i.test(pid)) v = '8.0.33-union';
+        else if (/current_user/i.test(pid)) v = 'app@dbhost';
+        else if (/group_concat/i.test(pid)) v = 'products,users,payments';
+        else if (/database\(\)/i.test(pid)) v = 'shopdb';
+        res.statusCode = 200;
+        res.end(`<!doctype html><html><body><p>Product ~${v}~</p></body></html>`);
+        return;
+      }
+      if (pid.includes("'1'='1")) {
+        res.statusCode = 200;
+        res.end('<!doctype html><html><body><ul><li>Product A</li><li>Product B</li><li>Product C</li><li>Product D</li></ul></body></html>');
+        return;
+      }
+      if (pid.includes("'1'='2")) {
+        res.statusCode = 200;
+        res.end('<!doctype html><html><body></body></html>');
+        return;
+      }
+      res.statusCode = 200;
+      res.end(`<!doctype html><html><body><p>Product ${pid}</p></body></html>`);
       return;
     }
 
