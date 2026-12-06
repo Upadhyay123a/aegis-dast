@@ -3,7 +3,7 @@ import { ALL_CHECKS } from '../src/checks/registry.js';
 
 describe('web check catalog', () => {
   it('registers a large set of checks with unique ids', () => {
-    expect(ALL_CHECKS.length).toBeGreaterThanOrEqual(28);
+    expect(ALL_CHECKS.length).toBeGreaterThanOrEqual(29);
     const ids = ALL_CHECKS.map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length); // all unique
   });
@@ -31,6 +31,7 @@ describe('web check catalog', () => {
       'sensitive-files',
       'http-methods',
       'graphql-introspection',
+      'admin-discovery',
       'jwt-analysis',
       'csp-analysis',
       'dom-xss-indicators',

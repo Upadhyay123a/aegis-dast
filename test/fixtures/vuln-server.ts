@@ -96,6 +96,7 @@ function handle(req: import('node:http').IncomingMessage, res: import('node:http
           <a href="/api?x=1">API</a>
           <a href="/chat?msg=hello">Chat</a>
           <a href="/render?name=guest">Render</a>
+          <a href="/download?file=report.pdf">Download</a>
         </nav>
         <form action="/search" method="get"><input name="q" value="test"><button>Go</button></form>
       </body></html>`);
@@ -105,10 +106,51 @@ function handle(req: import('node:http').IncomingMessage, res: import('node:http
     // VULN: server-side template injection — evaluates {{a*b}} style expressions.
     if (path === '/render') {
       const name = url.searchParams.get('name') ?? 'guest';
+      // VULN: SSTI — {{config}} dumps the Flask config (exploitation escalation).
+      if (/\{\{\s*config\s*\}\}/i.test(name)) {
+        res.statusCode = 200;
+        res.end(
+          "<!doctype html><html><body><h1>Hello <Config {'SECRET_KEY': 'topsecret-key-123', 'DEBUG': True, 'SQLALCHEMY_DATABASE_URI': 'postgres://app:pw@db/app'}></h1></body></html>",
+        );
+        return;
+      }
       const m = name.match(/(\d{3,})\s*\*\s*(\d+)/);
       const out = m ? String(Number(m[1]) * Number(m[2])) : name;
       res.statusCode = 200;
       res.end(`<!doctype html><html><body><h1>Hello ${out}</h1></body></html>`);
+      return;
+    }
+
+    // VULN: exposed .git internals (for repo reconstruction).
+    if (path === '/.git/HEAD') {
+      res.statusCode = 200;
+      res.end('ref: refs/heads/main\n');
+      return;
+    }
+    if (path === '/.git/logs/HEAD') {
+      res.statusCode = 200;
+      res.end(
+        '0000000000000000000000000000000000000000 a1b2c3d4 Alice Dev <alice@acme.com> 1699999999 +0000\tcommit (initial)\n',
+      );
+      return;
+    }
+
+    // VULN: exposed admin / dev tooling.
+    if (path === '/actuator/env') {
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ activeProfiles: ['prod'], propertySources: [{ name: 'systemEnvironment', properties: { 'spring.datasource.password': { value: 'db-pass-123' } } }] }));
+      return;
+    }
+    if (path === '/admin' || path === '/admin-portal/') {
+      res.statusCode = 200;
+      res.end('<!doctype html><html><body><h1>Admin Login</h1><form><input name="user"></form></body></html>');
+      return;
+    }
+    if (path === '/robots.txt') {
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'text/plain');
+      res.end('User-agent: *\nDisallow: /admin-portal/\nDisallow: /search\n');
       return;
     }
 
@@ -142,6 +184,17 @@ function handle(req: import('node:http').IncomingMessage, res: import('node:http
 
     if (path === '/item') {
       const id = url.searchParams.get('id') ?? '';
+      // VULN: error-based extraction — leak the evaluated sub-select in an error.
+      if (/extractvalue|updatexml|cast\s*\(/i.test(id)) {
+        let leak = 'data';
+        if (/version\(\)/i.test(id)) leak = '8.0.33-vuln';
+        else if (/current_user/i.test(id)) leak = 'root@localhost';
+        else if (/group_concat/i.test(id)) leak = 'users,orders,admins,sessions';
+        else if (/database\(\)/i.test(id)) leak = 'shopdb';
+        res.statusCode = 500;
+        res.end(`<!doctype html><html><body>XPATH syntax error: '~${leak}'</body></html>`);
+        return;
+      }
       if (id.includes("'") || id.includes('"')) {
         res.statusCode = 500;
         // VULN: leaks a SQL error.
@@ -152,6 +205,19 @@ function handle(req: import('node:http').IncomingMessage, res: import('node:http
       }
       res.statusCode = 200;
       res.end(`<!doctype html><html><body>Item ${id}</body></html>`);
+      return;
+    }
+
+    // VULN: path traversal / LFI.
+    if (path === '/download') {
+      const file = url.searchParams.get('file') ?? '';
+      let body = `file not found: ${file}`;
+      if (/etc\/passwd/i.test(file)) body = 'root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin';
+      else if (/etc\/hosts/i.test(file)) body = '127.0.0.1 localhost\n10.0.0.5 internal-db';
+      else if (/win\.ini/i.test(file)) body = '[fonts]\n[extensions]';
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'text/plain');
+      res.end(body);
       return;
     }
 
@@ -208,8 +274,18 @@ function handle(req: import('node:http').IncomingMessage, res: import('node:http
 
     if (path === '/fetch') {
       const target = url.searchParams.get('url') ?? '';
-      // VULN (simulated): the server fetches the URL and leaks the resolver error,
-      // modeling an SSRF-capable endpoint.
+      // VULN (simulated): the server actually fetches internal/metadata URLs,
+      // modeling an exploitable SSRF.
+      if (/169\.254\.169\.254/.test(target)) {
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'text/plain');
+        if (/iam\/security-credentials/i.test(target)) {
+          res.end('AccessKeyId: AKIAEXAMPLEINTERNAL\nSecretAccessKey: wJalrXUtnFEMI/EXAMPLEKEY\nToken: FwoGZXIv...');
+        } else {
+          res.end('ami-id\ninstance-id\nhostname\npublic-ipv4\niam/');
+        }
+        return;
+      }
       let host = '';
       try {
         host = new URL(target).host;

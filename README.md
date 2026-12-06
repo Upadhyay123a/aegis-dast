@@ -87,7 +87,7 @@ attack checks), `-H "Cookie: ..."` (authenticated scans), `--fail-on` (CI gate).
 Full reference: run `aegis scan --help`. Example config:
 [`examples/aegis.config.json`](examples/aegis.config.json).
 
-### Web checks (28)
+### Web checks (29)
 
 | Rule id | Kind | Max severity | Detects |
 |---------|------|--------------|---------|
@@ -118,6 +118,31 @@ Full reference: run `aegis scan --help`. Example config:
 | `sensitive-files` | active | critical | Exposed `.git` / `.env` / backups / config |
 | `http-methods` | active | medium | TRACE (XST) and risky methods enabled |
 | `graphql-introspection` | active | medium | GraphQL schema exposed via introspection |
+| `admin-discovery` | active | critical | Admin panels, actuator/swagger/phpMyAdmin, robots.txt-hidden paths |
+
+### Exploitation — proof of impact (depth)
+
+Finding a bug is only half the job. When a finding is **confirmed** (and you pass
+`--active --i-have-authorization`), Aegis escalates it to prove real impact —
+read-only and bounded, never destructive:
+
+| Weakness | What Aegis extracts |
+|----------|---------------------|
+| SQL injection | DB version, current user/database, table names (error-based + boolean oracle) |
+| SSRF | Reaches internal / cloud-metadata endpoints (AWS IMDS, GCP, localhost, `file://`) |
+| Exposed `.git` | Reconstructs remote URL, branch and commit history |
+| Path traversal / LFI | Reads additional server files as proof |
+| Template injection (SSTI) | Dumps application config / secrets |
+
+Each proof is attached to the finding as **IMPACT** in the console, HTML, JSON
+and SARIF reports, and raises the finding's severity accordingly. Disable with
+`--no-exploit`. The `--aggressive` flag also raises crawl depth / URL /
+concurrency limits for a deeper sweep.
+
+```bash
+aegis scan https://your-app.example --scope your-app.example \
+  --active --i-have-authorization --aggressive --report console,html,sarif
+```
 
 ### The AI engine (optional)
 
