@@ -40,6 +40,7 @@ import {
   graphqlCheck,
 } from './active/discovery.js';
 import { adminDiscoveryCheck } from './active/admin-discovery.js';
+import { accessControlCheck, idorCheck } from './active/access-control.js';
 
 export const ALL_CHECKS: Check[] = [
   // passive
@@ -73,6 +74,8 @@ export const ALL_CHECKS: Check[] = [
   httpMethodsCheck,
   graphqlCheck,
   adminDiscoveryCheck,
+  accessControlCheck,
+  idorCheck,
 ];
 
 /**

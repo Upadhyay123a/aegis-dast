@@ -10,18 +10,23 @@ import pLimit from 'p-limit';
 import type { Config } from '../config.js';
 import type { HttpExchange } from '../types.js';
 import { Scope } from './scope.js';
+import { CookieJar } from './cookies.js';
 import { logger } from '../util/logger.js';
 
 export interface RequestOptions {
   method?: string;
   headers?: Record<string, string>;
   body?: string;
+  /** Do not attach the session cookie jar (used to probe as an anonymous user). */
+  noCookies?: boolean;
 }
 
 export class HttpClient {
   private readonly limit: ReturnType<typeof pLimit>;
   private readonly lastHostHit = new Map<string, number>();
   private requests = 0;
+  /** Session cookie jar, shared across requests to hold a logged-in session. */
+  readonly jar = new CookieJar();
 
   constructor(
     private readonly config: Config,
@@ -51,6 +56,14 @@ export class HttpClient {
       ...lower(opts.headers ?? {}),
     };
 
+    // Attach the session cookie jar (merged with any explicit Cookie header).
+    if (!opts.noCookies) {
+      const jarCookie = this.jar.header(url);
+      if (jarCookie) {
+        headers['cookie'] = headers['cookie'] ? `${headers['cookie']}; ${jarCookie}` : jarCookie;
+      }
+    }
+
     const started = Date.now();
     this.requests += 1;
 
@@ -71,6 +84,8 @@ export class HttpClient {
       const body = await res.body.text();
       const elapsedMs = Date.now() - started;
       const responseHeaders = flattenHeaders(res.headers);
+      // Persist any session cookies for subsequent requests.
+      if (!opts.noCookies) this.jar.setFromResponse(url, responseHeaders['set-cookie']);
       const location = responseHeaders['location'];
       const finalUrl = location ? safeResolve(url, location) : url;
 

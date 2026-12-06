@@ -44,6 +44,14 @@ program
   .option('--no-aggregate', 'do not merge identical site-wide findings into one entry')
   .option('--no-exploit', 'disable post-exploitation (read-only impact proof) on confirmed findings')
   .option('--aggressive', 'deeper scan: raise crawl depth/URL/concurrency limits', false)
+  .option('--login-url <url>', 'login endpoint for authenticated scanning')
+  .option('--login-data <template>', 'login body template with {username}/{password}')
+  .addOption(new Option('--login-type <type>', 'login body type').choices(['form', 'json']).default('form'))
+  .option('--username <user>', 'username for login')
+  .option('--password <pass>', 'password for login')
+  .option('--verify-url <url>', 'URL fetched to confirm login succeeded')
+  .option('--login-success <regex>', 'regex that confirms a logged-in page')
+  .option('--protected-url <url>', 'a URL requiring auth (used by access-control/2FA checks)')
   .addOption(
     new Option('--fail-on <sev>', 'exit non-zero if a finding at/above this severity exists')
       .choices(['never', 'low', 'medium', 'high', 'critical'])
@@ -82,6 +90,20 @@ program
         aggregate: opts.aggregate,
         exploit: opts.exploit,
         aggressive: opts.aggressive,
+        login:
+          opts.loginUrl && opts.loginData
+            ? {
+                url: opts.loginUrl,
+                method: 'POST',
+                type: opts.loginType,
+                data: opts.loginData,
+                username: opts.username ?? '',
+                password: opts.password ?? '',
+                verifyUrl: opts.verifyUrl,
+                successMatch: opts.loginSuccess,
+                protectedUrl: opts.protectedUrl,
+              }
+            : undefined,
         failOn: opts.failOn,
       };
 

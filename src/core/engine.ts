@@ -21,6 +21,8 @@ import type { Check, CheckContext } from '../checks/context.js';
 import { createProvider } from '../ai/factory.js';
 import { verifyFindings } from '../ai/verifier.js';
 import { runExploits } from '../exploit/registry.js';
+import { authenticate, type LoginSpec } from '../auth/authenticator.js';
+import { runMfaChecks, type MfaSpec } from '../auth/mfa.js';
 import { logger } from '../util/logger.js';
 
 export interface EngineHooks {
@@ -55,6 +57,12 @@ export class Engine {
     // --- AI provider ---
     const ai = await createProvider(this.config);
 
+    // --- Authenticated session (optional) ---
+    if (this.config.login) {
+      this.hooks.onPhase?.('auth');
+      await authenticate(this.http, this.config.login as LoginSpec);
+    }
+
     // --- Crawl ---
     this.hooks.onPhase?.('crawl', this.config.target);
     logger.info(`Crawling ${this.config.target} ...`);
@@ -69,6 +77,15 @@ export class Engine {
       `Running ${checks.length} check(s): ${checks.map((c) => c.id).join(', ') || '(none)'}`,
     );
     const rawFindings = await this.runChecks(surface, checks, ai);
+
+    // --- MFA / 2FA bypass tests (standalone, needs mfa config + active) ---
+    if (this.config.mfa && this.config.active && this.config.authorized) {
+      this.hooks.onPhase?.('mfa');
+      logger.info('Testing 2FA/MFA bypass ...');
+      const mfaFindings = await runMfaChecks(this.http, this.config.mfa as MfaSpec);
+      rawFindings.push(...mfaFindings);
+    }
+
     const deduped = this.config.aggregate ? aggregate(dedupe(rawFindings)) : dedupe(rawFindings);
     logger.success(`Collected ${deduped.length} candidate finding(s)`);
 

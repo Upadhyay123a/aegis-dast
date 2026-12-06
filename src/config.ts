@@ -88,6 +88,62 @@ export const ConfigSchema = z.object({
    * Convenience toggle applied by the CLI, not a behavioural flag itself.
    */
   aggressive: z.boolean().default(false),
+
+  /**
+   * Authenticated scanning. When set, the scanner logs in first and keeps the
+   * session (cookie jar) for the whole scan, reaching logged-in attack surface.
+   */
+  login: z
+    .object({
+      url: z.string().url(),
+      method: z.string().default('POST'),
+      type: z.enum(['form', 'json']).default('form'),
+      /** Body template with {username} and {password} placeholders. */
+      data: z.string(),
+      username: z.string().default(''),
+      password: z.string().default(''),
+      /** URL fetched after login to confirm success. */
+      verifyUrl: z.string().url().optional(),
+      /** Login is confirmed if this regex matches the verify page. */
+      successMatch: z.string().optional(),
+      /** Login failed if this regex matches the verify page (e.g. "Invalid"). */
+      failureMatch: z.string().optional(),
+      /** A URL known to require auth — used by access-control / 2FA checks. */
+      protectedUrl: z.string().url().optional(),
+    })
+    .optional(),
+
+  /** Second set of credentials, for cross-account IDOR / access-control tests. */
+  secondLogin: z
+    .object({
+      url: z.string().url(),
+      method: z.string().default('POST'),
+      type: z.enum(['form', 'json']).default('form'),
+      data: z.string(),
+      username: z.string().default(''),
+      password: z.string().default(''),
+    })
+    .optional(),
+
+  /**
+   * Two-factor / MFA bypass testing. Requires `login` (the first/password
+   * factor). Tests whether the 2FA-gated resource is reachable without
+   * completing 2FA (forced browsing) and whether the OTP endpoint is weak or
+   * lacks rate limiting.
+   */
+  mfa: z
+    .object({
+      /** The resource that should require completed 2FA. */
+      protectedUrl: z.string().url(),
+      /** OTP submission endpoint (optional — enables brute-force/weak-code tests). */
+      otpUrl: z.string().url().optional(),
+      /** OTP body template with an {otp} placeholder. */
+      otpData: z.string().optional(),
+      otpType: z.enum(['form', 'json']).default('form'),
+      /** Regex marking the fully-authenticated protected page. */
+      successMatch: z.string().optional(),
+    })
+    .optional(),
 });
 
 export type Config = z.infer<typeof ConfigSchema>;
