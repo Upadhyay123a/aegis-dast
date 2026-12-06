@@ -47,6 +47,13 @@ export const ConfigSchema = z.object({
   respectRobots: z.boolean().default(true),
   followRedirects: z.boolean().default(true),
 
+  /**
+   * Use a real headless browser (Playwright) to crawl JS-heavy apps and confirm
+   * DOM-based XSS by executing payloads. Requires the optional `playwright`
+   * dependency + browsers; falls back to the HTTP crawler if unavailable.
+   */
+  browser: z.boolean().default(false),
+
   /** Extra headers (e.g. a session cookie or bearer token) sent with requests. */
   headers: z.record(z.string()).default({}),
 

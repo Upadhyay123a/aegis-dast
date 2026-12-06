@@ -40,6 +40,7 @@ program
   .option('-H, --header <header>', 'extra request header "Name: value" (repeatable)', collectHeader, {})
   .option('--include <rules>', 'only run these rule ids (comma-separated)', collectList, [])
   .option('--exclude <rules>', 'skip these rule ids (comma-separated)', collectList, [])
+  .option('--browser', 'crawl with a real headless browser (Playwright) and confirm DOM-XSS', false)
   .option('--no-robots', 'do not fetch/respect robots.txt')
   .option('--no-aggregate', 'do not merge identical site-wide findings into one entry')
   .option('--no-exploit', 'disable post-exploitation (read-only impact proof) on confirmed findings')
@@ -87,6 +88,7 @@ program
         includeRules: opts.include,
         excludeRules: opts.exclude,
         respectRobots: opts.robots,
+        browser: opts.browser,
         aggregate: opts.aggregate,
         exploit: opts.exploit,
         aggressive: opts.aggressive,

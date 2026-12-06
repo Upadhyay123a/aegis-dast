@@ -16,6 +16,7 @@ import { SEVERITY_ORDER } from '../types.js';
 import { Scope } from './scope.js';
 import { HttpClient } from './http-client.js';
 import { Crawler } from '../crawler/crawler.js';
+import { BrowserCrawler } from '../crawler/browser-crawler.js';
 import { selectChecks } from '../checks/registry.js';
 import type { Check, CheckContext } from '../checks/context.js';
 import { createProvider } from '../ai/factory.js';
@@ -63,12 +64,32 @@ export class Engine {
       await authenticate(this.http, this.config.login as LoginSpec);
     }
 
-    // --- Crawl ---
+    // --- Crawl (HTTP by default; headless browser for JS-heavy apps) ---
     this.hooks.onPhase?.('crawl', this.config.target);
     logger.info(`Crawling ${this.config.target} ...`);
-    const crawler = new Crawler(this.config, this.scope, this.http);
-    const surface: AttackSurface = await crawler.crawl();
-    logger.success(`Discovered ${surface.endpoints.length} endpoint(s) in ${surface.requestCount} request(s)`);
+    let surface: AttackSurface | undefined;
+    const browserFindings: Finding[] = [];
+    if (this.config.browser) {
+      try {
+        logger.info('Using headless browser (Playwright) for JS-rendered crawling');
+        const bc = new BrowserCrawler(this.config, this.scope);
+        surface = await bc.crawl(); // throws if Playwright or its browsers are missing
+        if (this.config.active && this.config.authorized) {
+          browserFindings.push(...(await bc.confirmDomXss(surface)));
+        }
+      } catch (err) {
+        logger.warn(
+          `Browser crawling unavailable (${(err as Error).message}); using HTTP crawler. ` +
+            'Install with: npm i playwright && npx playwright install chromium',
+        );
+        surface = undefined;
+      }
+    }
+    if (!surface) {
+      const crawler = new Crawler(this.config, this.scope, this.http);
+      surface = await crawler.crawl();
+    }
+    logger.success(`Discovered ${surface.endpoints.length} endpoint(s)`);
 
     // --- Run checks ---
     this.hooks.onPhase?.('scan');
@@ -76,7 +97,7 @@ export class Engine {
     logger.info(
       `Running ${checks.length} check(s): ${checks.map((c) => c.id).join(', ') || '(none)'}`,
     );
-    const rawFindings = await this.runChecks(surface, checks, ai);
+    const rawFindings = [...browserFindings, ...(await this.runChecks(surface, checks, ai))];
 
     // --- MFA / 2FA bypass tests (standalone, needs mfa config + active) ---
     if (this.config.mfa && this.config.active && this.config.authorized) {
