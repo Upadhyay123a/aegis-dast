@@ -87,7 +87,7 @@ attack checks), `-H "Cookie: ..."` (authenticated scans), `--fail-on` (CI gate).
 Full reference: run `aegis scan --help`. Example config:
 [`examples/aegis.config.json`](examples/aegis.config.json).
 
-### Web checks (29)
+### Web checks (31)
 
 | Rule id | Kind | Max severity | Detects |
 |---------|------|--------------|---------|
@@ -119,6 +119,8 @@ Full reference: run `aegis scan --help`. Example config:
 | `http-methods` | active | medium | TRACE (XST) and risky methods enabled |
 | `graphql-introspection` | active | medium | GraphQL schema exposed via introspection |
 | `admin-discovery` | active | critical | Admin panels, actuator/swagger/phpMyAdmin, robots.txt-hidden paths |
+| `access-control` | active | high | Authenticated pages served without a session (needs login) |
+| `idor` | active | high | Id-tampering reaches other users' objects (needs login) |
 
 ### Exploitation — proof of impact (depth)
 
@@ -142,6 +144,39 @@ concurrency limits for a deeper sweep.
 ```bash
 aegis scan https://your-app.example --scope your-app.example \
   --active --i-have-authorization --aggressive --report console,html,sarif
+```
+
+### Authenticated scanning, access control & 2FA bypass
+
+Aegis logs in and keeps the session (cookie jar) for the whole scan, so it
+reaches logged-in attack surface — then tests the controls that protect it:
+
+- **Broken access control** — authenticated pages served without a session.
+- **IDOR** — tampering numeric id params to reach other users' objects.
+- **2FA / MFA bypass** — forced browsing past the second factor, weak/default
+  OTP codes, and missing OTP rate limiting (brute-forceable 2FA).
+
+```bash
+aegis scan https://app.example --scope app.example --active --i-have-authorization \
+  --login-url https://app.example/login \
+  --login-data 'user={username}&pass={password}' \
+  --username alice --password 's3cret' \
+  --verify-url https://app.example/dashboard --login-success 'Log out'
+```
+
+Add 2FA-bypass testing and cross-account IDOR via the config file's `mfa` and
+`secondLogin` blocks (see [`examples/aegis.config.json`](examples/aegis.config.json)).
+
+### JS-heavy apps — headless browser (optional)
+
+`--browser` crawls single-page apps in a real headless browser (Playwright) and
+**confirms DOM-based XSS by executing payloads**, not just detecting reflection.
+Install the optional dependency first; without it, Aegis falls back to the HTTP
+crawler automatically.
+
+```bash
+npm i playwright && npx playwright install chromium
+aegis scan https://spa.example --scope spa.example --active --i-have-authorization --browser
 ```
 
 ### The AI engine (optional)
@@ -280,8 +315,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) to add a web check or an AI probe.
 - [x] AI/LLM scanner — 10 probes across the OWASP LLM Top 10
 - [x] Multi-turn (crescendo), indirect/RAG, and encoded injection probes
 - [x] Risk score/grade, finding aggregation, SARIF for GitHub code scanning
-- [ ] Playwright crawling for JS-heavy SPAs
-- [ ] Authenticated session recording / replay
+- [x] Post-exploitation: SQLi (error + UNION) data extraction, SSRF→metadata, .git, LFI, SSTI
+- [x] Authenticated scanning, broken access control, IDOR, 2FA/MFA bypass
+- [x] Optional Playwright crawler + real DOM-XSS confirmation
+- [ ] Second-order / stored injection tracking
 - [ ] Baseline diffing (report only *new* findings)
 - [ ] Web dashboard and scheduled scans
 

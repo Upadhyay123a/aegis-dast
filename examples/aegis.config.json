@@ -17,6 +17,30 @@
   "excludeRules": [],
   "ai": "auto",
   "aiMinSeverity": "low",
+  "exploit": true,
+  "browser": false,
+  "login": {
+    "url": "https://your-app.example/login",
+    "type": "form",
+    "data": "username={username}&password={password}",
+    "username": "REPLACE_ME",
+    "password": "REPLACE_ME",
+    "verifyUrl": "https://your-app.example/dashboard",
+    "successMatch": "Log ?out"
+  },
+  "secondLogin": {
+    "url": "https://your-app.example/login",
+    "type": "form",
+    "data": "username={username}&password={password}",
+    "username": "second-user",
+    "password": "REPLACE_ME"
+  },
+  "mfa": {
+    "protectedUrl": "https://your-app.example/dashboard",
+    "otpUrl": "https://your-app.example/verify-2fa",
+    "otpData": "otp={otp}",
+    "successMatch": "Log ?out"
+  },
   "reports": ["console", "html", "json", "sarif"],
   "outDir": "./aegis-report",
   "failOn": "high"
